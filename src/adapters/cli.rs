@@ -118,6 +118,9 @@ struct Flags {
     /// Treat warnings as errors
     #[arg(long)]
     strict: bool,
+    /// Fix unambiguous missing file references
+    #[arg(long)]
+    fix: bool,
     /// Report errors only
     #[arg(long)]
     quiet: bool,
@@ -176,6 +179,7 @@ struct Cli {
     format: Format,
     color: ColorChoice,
     quiet: bool,
+    fix: bool,
     /// Resolved once, so config discovery and the linter agree on it.
     cwd: PathBuf,
 }
@@ -199,6 +203,7 @@ impl Cli {
             format: f.format,
             color: f.color,
             quiet: f.quiet,
+            fix: f.fix,
             cwd: cwd.to_path_buf(),
         })
     }
@@ -227,13 +232,35 @@ impl Cli {
             Box::new(LocalFs),
         );
         let run = LintRun::new(FsDiscoverer, LocalFs, linter);
-        let outcome: Outcome = match run.execute(&self.settings.paths, &self.settings.excludes) {
+        let mut outcome: Outcome = match run.execute(&self.settings.paths, &self.settings.excludes)
+        {
             Ok(o) => o,
             Err(msg) => {
                 let _ = writeln!(stderr, "lintmatter: {msg}");
                 return EXIT_USAGE;
             }
         };
+        if self.fix {
+            match crate::adapters::fix::apply(
+                &outcome.results,
+                &self.settings.paths,
+                &self.settings.excludes,
+                &self.cwd,
+            ) {
+                Ok(true) => match run.execute(&self.settings.paths, &self.settings.excludes) {
+                    Ok(updated) => outcome = updated,
+                    Err(err) => {
+                        let _ = writeln!(stderr, "lintmatter: {err}");
+                        return EXIT_USAGE;
+                    }
+                },
+                Ok(false) => {}
+                Err(err) => {
+                    let _ = writeln!(stderr, "lintmatter: {err}");
+                    return EXIT_USAGE;
+                }
+            }
+        }
         outcome.unreadable.iter().for_each(|e| {
             let _ = writeln!(stderr, "lintmatter: {e}");
         });

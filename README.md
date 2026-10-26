@@ -65,6 +65,7 @@ lintmatter --strict --format json .
 
 | Flag | Default | Meaning |
 | --- | --- | --- |
+| `--fix` | off | Repair missing references when exactly one matching filename exists in the linted tree |
 | `--max-agents-tokens` | `2500` | Body token budget for `AGENTS.md` |
 | `--max-skill-tokens` | `5000` | Body token budget for `SKILL.md` |
 | `--max-skill-name-tokens` | `16` | Budget for a skill's `name` |

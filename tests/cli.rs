@@ -837,3 +837,51 @@ fn an_unreadable_subdirectory_does_not_abort_the_run() {
     assert!(stdout.contains("1 file checked"), "{stdout}");
     assert_ne!(code, EXIT_USAGE);
 }
+
+#[test]
+fn fix_repairs_only_unambiguous_reported_reference_spans() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    std::fs::create_dir(root.join("docs")).unwrap();
+    std::fs::write(root.join("docs/guide.md"), "guide").unwrap();
+    let agents = root.join("AGENTS.md");
+    let original = "[guide](old/guide.md#part \"title\") and `./old/guide.md` old/guide.md\r\n";
+    std::fs::write(&agents, original).unwrap();
+    let root_str = root.to_str().unwrap();
+    let (code, out, err) = run_raw(&["--no-config", "--fix", "--format", "json", root_str]);
+    assert_eq!(code, EXIT_OK, "{err} {out}");
+    let _: serde_json::Value = serde_json::from_str(&out).unwrap();
+    assert_eq!(
+        std::fs::read_to_string(&agents).unwrap(),
+        "[guide](./docs/guide.md#part \"title\") and `./docs/guide.md` old/guide.md\r\n"
+    );
+}
+
+#[test]
+fn fix_skips_ambiguous_disabled_excluded_and_outside_references() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    for name in ["one", "two", "excluded"] {
+        std::fs::create_dir(root.join(name)).unwrap();
+    }
+    std::fs::write(root.join("one/a.md"), "a").unwrap();
+    std::fs::write(root.join("two/a.md"), "a").unwrap();
+    std::fs::write(root.join("excluded/b.md"), "b").unwrap();
+    let agents = root.join("AGENTS.md");
+    let original = "[a](old/a.md) [b](old/b.md) [outside](../missing.md)\n";
+    std::fs::write(&agents, original).unwrap();
+    let root_str = root.to_str().unwrap();
+    let (code, _, _) = run_raw(&["--no-config", "--fix", "--exclude", "excluded", root_str]);
+    assert_eq!(code, EXIT_FINDINGS);
+    assert_eq!(std::fs::read_to_string(&agents).unwrap(), original);
+    std::fs::remove_file(root.join("two/a.md")).unwrap();
+    let (code, _, _) = run_raw(&[
+        "--no-config",
+        "--fix",
+        "--disable",
+        "file-reference.missing",
+        root_str,
+    ]);
+    assert_eq!(code, EXIT_OK);
+    assert_eq!(std::fs::read_to_string(&agents).unwrap(), original);
+}

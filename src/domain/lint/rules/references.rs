@@ -83,20 +83,32 @@ impl Rule for Missing {
 /// The checkable file references on one line, deduplicated so a link and a
 /// code span naming the same target report once.
 fn line_targets(line: &str) -> Vec<String> {
+    let mut targets = Vec::new();
+    for (_, target) in reference_spans(line) {
+        if !targets.contains(&target) {
+            targets.push(target);
+        }
+    }
+    targets
+}
+
+/// Byte ranges and paths of the checkable references in a single line.
+/// The ranges cover only the path, leaving link titles and fragments intact.
+pub fn reference_spans(line: &str) -> Vec<(std::ops::Range<usize>, String)> {
     let masked = mask_code_spans(line);
-    let links: Vec<String> = LINK_RE
-        .captures_iter(&masked)
-        .filter_map(|caps| link_target_path(&caps[1]))
-        .collect();
-    CODE_SPAN_RE
-        .captures_iter(line)
-        .filter_map(|caps| code_span_target_path(&caps[1]))
-        .fold(links, |mut targets, target| {
-            if !targets.contains(&target) {
-                targets.push(target);
-            }
-            targets
-        })
+    let links = LINK_RE.captures_iter(&masked).filter_map(|caps| {
+        let raw = caps.get(1)?;
+        let target = link_target_path(raw.as_str())?;
+        let start = raw.start() + raw.as_str().find(&target)?;
+        Some((start..start + target.len(), target))
+    });
+    let code = CODE_SPAN_RE.captures_iter(line).filter_map(|caps| {
+        let raw = caps.get(1)?;
+        let target = code_span_target_path(raw.as_str())?;
+        let start = raw.start() + raw.as_str().find(&target)?;
+        Some((start..start + target.len(), target))
+    });
+    links.chain(code).collect()
 }
 
 /// Blanks out inline code spans so link syntax shown inside backticks --
@@ -109,9 +121,7 @@ fn line_targets(line: &str) -> Vec<String> {
 /// missing file named `****`.
 fn mask_code_spans(line: &str) -> String {
     CODE_SPAN_RE
-        .replace_all(line, |caps: &Captures<'_>| {
-            "*".repeat(caps[0].chars().count())
-        })
+        .replace_all(line, |caps: &Captures<'_>| "*".repeat(caps[0].len()))
         .into_owned()
 }
 
