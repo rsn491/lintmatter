@@ -5,6 +5,8 @@ version; changes awaiting a release appear under Unreleased.
 
 ## Unreleased
 
+## [0.2.3] - 2026-12-15
+
 ### Changed
 
 - Recognize Claude Code's documented skill frontmatter fields when checking
