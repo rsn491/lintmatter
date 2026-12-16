@@ -14,9 +14,7 @@ cargo test --workspace
 
 ## Releasing
 
-Run `scripts/bump-version.sh X.Y.Z` before tagging. The version lives in
-`Cargo.toml`, `web/Cargo.toml` and `action.yml`'s `version` default, and CI
-(`.github/action/test.sh`) fails if they drift apart.
+See [docs/releasing.md](docs/releasing.md) for the changelog and release process.
 
 ## Layout
 

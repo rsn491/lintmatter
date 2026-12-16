@@ -12,6 +12,8 @@ A linter that checks agent context files such as `AGENTS.md` and `SKILL.md` for 
 
 [Try the demo](https://lintmatter.onrender.com/demo)
 
+See the [changelog](CHANGELOG.md) for release notes.
+
 Features:
 - Detects broken references
 - Validates skill frontmatter
