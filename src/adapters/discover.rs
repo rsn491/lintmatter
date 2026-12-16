@@ -84,6 +84,15 @@ pub fn find(paths: &[String], excludes: &[String]) -> Result<Vec<Target>, Discov
     Ok(d.finish())
 }
 
+/// Finds regular files under one lint root using the same exclusions as discovery.
+pub fn candidate_files(root: &Path, excludes: &[String]) -> Result<Vec<PathBuf>, DiscoverError> {
+    let discoverer = Discoverer::new(compile_globs(excludes)?);
+    let mut files = Vec::new();
+    discoverer.walk_files(root, root, 0, &mut files)?;
+    files.sort();
+    Ok(files)
+}
+
 /// Accumulates targets across a walk.
 ///
 /// The recursion used to thread a `&mut impl FnMut(&Path, Kind, &Path)` closure
@@ -198,6 +207,40 @@ impl Discoverer {
             }
             Ok(())
         })
+    }
+
+    fn walk_files(
+        &self,
+        root: &Path,
+        dir: &Path,
+        depth: usize,
+        files: &mut Vec<PathBuf>,
+    ) -> Result<(), DiscoverError> {
+        if depth > MAX_DEPTH {
+            return Err(DiscoverError::TooDeep(dir.to_path_buf()));
+        }
+        let entries = fs::read_dir(dir).map_err(read_err(dir))?;
+        for entry in entries {
+            let entry = entry.map_err(read_err(dir))?;
+            let path = entry.path();
+            let kind = entry.file_type().map_err(read_err(&path))?;
+            let name = entry.file_name();
+            let Some(name) = name.to_str().filter(|n| !n.contains('\\')) else {
+                continue;
+            };
+            let rel = || to_slash(path.strip_prefix(root).unwrap_or(&path));
+            if kind.is_symlink() || self.excluded(name, &rel) {
+                continue;
+            }
+            if kind.is_dir() {
+                if !SKIP_DIRS.contains(&name) {
+                    self.walk_files(root, &path, depth + 1, files)?;
+                }
+            } else if kind.is_file() {
+                files.push(path);
+            }
+        }
+        Ok(())
     }
 
     /// Whether an entry matches any `--exclude` glob, by base name or by its
