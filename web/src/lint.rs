@@ -335,6 +335,41 @@ fn server_error(log_detail: impl ToString) -> ApiError {
 mod tests {
     use super::*;
 
+    #[test]
+    fn github_urls_are_validated_and_canonicalized_before_cloning() {
+        for (input, expected) in [
+            (
+                "https://github.com/owner/repo",
+                "https://github.com/owner/repo",
+            ),
+            (
+                " https://github.com/owner-name/repo_name.git/ ",
+                "https://github.com/owner-name/repo_name",
+            ),
+            (
+                "https://github.com/o.w/n-r_2",
+                "https://github.com/o.w/n-r_2",
+            ),
+        ] {
+            assert_eq!(validate_github_url(input).unwrap(), expected, "{input}");
+        }
+        for input in [
+            "http://github.com/owner/repo",
+            "https://evil.example/owner/repo",
+            "https://github.com@evil.example/owner/repo",
+            "https://github.com/owner",
+            "https://github.com/owner/repo/extra",
+            "https://github.com//repo",
+            "https://github.com/owner/",
+            "https://github.com/owner/repo?x=1",
+            "https://github.com/owner/repo#fragment",
+            "https://github.com/owner/repo;command",
+            "https://github.com/owner/répo",
+        ] {
+            assert!(validate_github_url(input).is_err(), "{input}");
+        }
+    }
+
     fn request(body: &str) -> LintRequest {
         serde_json::from_str(body).unwrap_or_else(|e| panic!("{body}: {e}"))
     }

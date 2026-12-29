@@ -169,3 +169,49 @@ fn code_span_target_path(raw: &str) -> Option<String> {
     }
     Some(target.to_string())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{code_span_target_path, link_target_path};
+
+    #[test]
+    fn link_targets_only_include_checkable_local_files() {
+        for raw in [
+            "",
+            "#section",
+            "https://example.com/a",
+            "//example.com/a",
+            "/absolute.md",
+            "./{name}.md",
+        ] {
+            assert_eq!(link_target_path(raw), None, "{raw:?}");
+        }
+        assert_eq!(
+            link_target_path("./guide.md#section").as_deref(),
+            Some("./guide.md")
+        );
+        assert_eq!(
+            link_target_path("<./guide.md> title").as_deref(),
+            Some("./guide.md")
+        );
+    }
+
+    #[test]
+    fn code_spans_require_a_single_relative_file_with_an_extension() {
+        for raw in [
+            "",
+            "./two words.md",
+            "notes.md",
+            "./no-extension",
+            "./file.",
+            "./file.m-d",
+            "./{name}.md",
+        ] {
+            assert_eq!(code_span_target_path(raw), None, "{raw:?}");
+        }
+        assert_eq!(
+            code_span_target_path("../guide.md").as_deref(),
+            Some("../guide.md")
+        );
+    }
+}

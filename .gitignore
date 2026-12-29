@@ -2,3 +2,5 @@
 lintmatter
 /lintmatter
 /tmp/
+/mutants.out/
+/mutants.out.old/

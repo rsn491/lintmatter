@@ -520,6 +520,12 @@ mod tests {
                 3,
             ),
             (
+                "unsafe yaml",
+                "---\nname: *alias\n---\nbody\n",
+                ErrKind::InvalidYaml,
+                1,
+            ),
+            (
                 "not a mapping",
                 "---\n- one\n- two\n---\nbody\n",
                 ErrKind::NotMapping,
@@ -625,6 +631,7 @@ mod tests {
         let d = Document::parse(src);
 
         // Then
+        assert!(d.frontmatter.present);
         assert_eq!(d.error.map(|e| e.kind), Some(ErrKind::Unterminated));
         assert!(!d.body.starts_with("---"), "body = {:?}", d.body);
         assert!(
@@ -731,5 +738,20 @@ mod tests {
         assert!(unsafe_yaml(&deep).is_some());
         assert!(unsafe_yaml(&big).is_some());
         assert!(unsafe_yaml(fine).is_none());
+    }
+
+    #[test]
+    fn unsafe_yaml_checks_limits_and_aliases_at_boundaries() {
+        assert!(unsafe_yaml(&"x".repeat(65_536)).is_none());
+        assert!(unsafe_yaml(&"x".repeat(65_537)).is_some());
+        assert!(unsafe_yaml(&format!("{}x", " ".repeat(128))).is_none());
+        for indent in [129, 130] {
+            assert!(unsafe_yaml(&format!("{}x", " ".repeat(indent))).is_some());
+        }
+        assert!(unsafe_yaml(&"[x]".repeat(33)).is_none());
+        assert!(unsafe_yaml("items: [x,*alias]").is_some());
+        assert!(unsafe_yaml("items: [x, *alias]").is_some());
+        assert!(unsafe_yaml(&format!("{}x{}", "[".repeat(32), "]".repeat(32))).is_none());
+        assert!(unsafe_yaml(&format!("{}x{}", "[".repeat(33), "]".repeat(33))).is_some());
     }
 }
