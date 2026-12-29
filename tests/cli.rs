@@ -18,6 +18,77 @@ fn fixture(parts: &[&str]) -> String {
     p.to_string_lossy().to_string()
 }
 
+#[test]
+fn executable_reports_findings_and_returns_failure() {
+    let output = std::process::Command::new(env!("CARGO_BIN_EXE_lintmatter"))
+        .arg(fixture(&["broken"]))
+        .output()
+        .unwrap();
+
+    assert_eq!(output.status.code(), Some(EXIT_FINDINGS));
+    assert!(String::from_utf8_lossy(&output.stdout).contains("frontmatter.missing"));
+}
+
+#[test]
+fn executable_announces_discovered_config_unless_quiet() {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(dir.path().join(".lintmatter.yaml"), "{}\n").unwrap();
+    let clean = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("testdata/clean");
+    let run = |quiet: bool| {
+        let mut command = std::process::Command::new(env!("CARGO_BIN_EXE_lintmatter"));
+        command.current_dir(dir.path()).arg(&clean);
+        if quiet {
+            command.arg("--quiet");
+        }
+        command.output().unwrap()
+    };
+
+    let normal = run(false);
+    let quiet = run(true);
+    assert!(normal.status.success());
+    assert!(quiet.status.success());
+    assert!(String::from_utf8_lossy(&normal.stderr).contains("using config"));
+    assert!(!String::from_utf8_lossy(&quiet.stderr).contains("using config"));
+}
+
+#[test]
+fn executable_respects_color_environment_for_piped_output() {
+    let run = |force: &str, no_color: bool| {
+        let mut command = std::process::Command::new(env!("CARGO_BIN_EXE_lintmatter"));
+        command
+            .arg("--no-config")
+            .arg(fixture(&["broken"]))
+            .env("CLICOLOR_FORCE", force)
+            .env_remove("NO_COLOR");
+        if no_color {
+            command.env("NO_COLOR", "1");
+        }
+        command.output().unwrap().stdout
+    };
+
+    assert!(run("1", false).windows(2).any(|s| s == b"\x1b["));
+    assert!(!run("0", false).windows(2).any(|s| s == b"\x1b["));
+    assert!(!run("1", true).windows(2).any(|s| s == b"\x1b["));
+}
+
+#[test]
+fn executable_reports_skipped_directories() {
+    let dir = tempfile::tempdir().unwrap();
+    let deep: PathBuf = (0..65).map(|i| format!("d{i}")).collect();
+    std::fs::create_dir_all(dir.path().join(deep)).unwrap();
+
+    let output = std::process::Command::new(env!("CARGO_BIN_EXE_lintmatter"))
+        .arg("--no-config")
+        .arg(dir.path())
+        .output()
+        .unwrap();
+
+    assert!(output.status.success());
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(stderr.contains("skipping:"), "{stderr}");
+    assert!(stderr.contains("more than 64 directories deep"), "{stderr}");
+}
+
 /// Runs the CLI verbatim, config discovery included.
 fn run_raw(args: &[&str]) -> (i32, String, String) {
     let args: Vec<String> = args.iter().map(ToString::to_string).collect();

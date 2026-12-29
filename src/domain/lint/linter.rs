@@ -204,6 +204,12 @@ mod tests {
                 vec![RULE_NAME_LENGTH, RULE_NAME_DIR_MISMATCH],
             ),
             (
+                "name at length limit",
+                "long",
+                format!("---\nname: {}\ndescription: A skill.\n---\nBody.\n", "a".repeat(MAX_NAME_CHARS)),
+                vec![RULE_NAME_DIR_MISMATCH],
+            ),
+            (
                 "name does not match directory",
                 "some-directory",
                 "---\nname: other-name\ndescription: A skill in a mismatched directory.\n---\nBody.\n"
@@ -227,6 +233,12 @@ mod tests {
                 "verbose",
                 format!("---\nname: verbose\ndescription: {long_desc}\n---\nBody.\n"),
                 vec![RULE_DESCRIPTION_LENGTH],
+            ),
+            (
+                "description at length limit",
+                "verbose",
+                format!("---\nname: verbose\ndescription: {}\n---\nBody.\n", "x".repeat(MAX_DESCRIPTION_CHARS)),
+                vec![],
             ),
             (
                 "unknown key",

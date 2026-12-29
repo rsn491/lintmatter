@@ -180,6 +180,10 @@ mod tests {
         assert_eq!(got["summary"]["score"], 73);
         assert_eq!(got["files"][0]["score"], 50);
         assert_eq!(got["files"][1]["score"], 96);
+        assert_eq!(got["files"][0]["kind"], "agents");
+        assert_eq!(got["files"][1]["kind"], "skill");
+        assert_eq!(got["files"][0]["findings"][0]["severity"], "error");
+        assert_eq!(got["files"][1]["findings"][0]["severity"], "warning");
         assert_eq!(got["files"][1]["tokens"]["name"], 2);
         assert!(!String::from_utf8(buf).unwrap().contains("\"line\": 0"));
     }
@@ -194,6 +198,11 @@ mod tests {
 
         // Then
         let got: serde_json::Value = serde_json::from_slice(&buf).unwrap();
+        assert_eq!(got["files"][0]["findings"][0]["severity"], "error");
+        assert_eq!(
+            got["files"][1]["findings"].as_array().unwrap().as_slice(),
+            &[] as &[serde_json::Value]
+        );
         for file in got["files"].as_array().unwrap() {
             for finding in file["findings"].as_array().unwrap() {
                 assert_ne!(finding["severity"], "warning");

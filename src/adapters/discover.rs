@@ -416,6 +416,9 @@ mod tests {
         let shallow: PathBuf = (0..MAX_DEPTH - 1).map(|i| format!("d{i}")).collect();
         fs::create_dir_all(ok_dir.path().join(&shallow)).unwrap();
         fs::write(ok_dir.path().join(&shallow).join("AGENTS.md"), "deep").unwrap();
+        let boundary = shallow.join(format!("d{}", MAX_DEPTH - 1));
+        fs::create_dir_all(ok_dir.path().join(&boundary)).unwrap();
+        fs::write(ok_dir.path().join(&boundary).join("AGENTS.md"), "at limit").unwrap();
 
         // When
         let too_deep = find(&[dir.path().to_string_lossy().to_string()], &[]).unwrap();
@@ -423,7 +426,7 @@ mod tests {
 
         // Then
         assert!(too_deep.is_empty());
-        assert_eq!(targets.len(), 1);
+        assert_eq!(targets.len(), 2);
 
         // And the limits on excludes
         let many = vec!["x".to_string(); MAX_EXCLUDES + 1];
@@ -431,6 +434,14 @@ mod tests {
             find(&[], &many),
             Err(DiscoverError::TooManyExcludes)
         ));
+        assert!(compile_globs(&vec!["x".to_string(); MAX_EXCLUDES]).is_ok());
+        assert!(compile_globs(&["x".repeat(MAX_PATTERN_LEN)]).is_ok());
+        for length in [MAX_PATTERN_LEN + 1, MAX_PATTERN_LEN + 2] {
+            assert!(matches!(
+                compile_globs(&["x".repeat(length)]),
+                Err(DiscoverError::TooManyExcludes)
+            ));
+        }
     }
 
     #[test]

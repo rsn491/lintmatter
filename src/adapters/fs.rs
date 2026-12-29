@@ -46,3 +46,45 @@ impl PathProbe for LocalFs {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn read_accepts_the_limit_and_rejects_larger_files() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("AGENTS.md");
+        let limit = 4 * 1024 * 1024;
+        std::fs::write(&path, vec![b'x'; limit]).unwrap();
+        assert_eq!(LocalFs.read(&path).unwrap().len(), limit);
+
+        std::fs::write(&path, vec![b'x'; limit + 1]).unwrap();
+        assert_eq!(
+            LocalFs.read(&path).unwrap_err().to_string(),
+            "file is larger than 4 MiB"
+        );
+    }
+
+    #[test]
+    fn probe_distinguishes_existing_and_missing_paths() {
+        let dir = tempfile::tempdir().unwrap();
+        let present = dir.path().join("present");
+        let missing = dir.path().join("missing");
+        std::fs::write(&present, "").unwrap();
+
+        assert!(LocalFs.exists(dir.path(), &present));
+        assert!(!LocalFs.exists(dir.path(), &missing));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn probe_does_not_disclose_paths_outside_root_through_symlinks() {
+        let root = tempfile::tempdir().unwrap();
+        let outside = tempfile::tempdir().unwrap();
+        let link = root.path().join("link");
+        std::os::unix::fs::symlink(outside.path(), &link).unwrap();
+
+        assert!(LocalFs.exists(root.path(), &link.join("missing")));
+    }
+}

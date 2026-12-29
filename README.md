@@ -138,6 +138,22 @@ Run tests:
 cargo test
 ```
 
+Run mutation tests across the workspace (this can take much longer than the
+normal test suite). The initial full-workspace baseline took about 26 minutes
+with two workers on a two-CPU environment; runtime varies by machine and change:
+```sh
+cargo install cargo-mutants --version 27.1.0 --locked
+cargo mutants --workspace --test-workspace true --cargo-arg=--locked
+```
+
+Results are written to `mutants.out/`. Review `missed.txt` for mutations that
+survived and the corresponding logs and diffs before deciding whether a test
+is needed. `timeout.txt` and `unviable.txt` list mutations that could not be
+assessed normally. The command exits unsuccessfully when mutations survive or
+the run encounters errors. A full run can also be started manually using the
+Mutation testing GitHub Actions workflow; its report is available as a workflow
+artifact.
+
 Format and lint:
 ```sh
 cargo fmt --check

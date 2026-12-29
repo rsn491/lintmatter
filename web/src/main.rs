@@ -149,6 +149,29 @@ mod tests {
 
     use super::*;
 
+    #[tokio::test]
+    async fn page_and_asset_handlers_serve_the_expected_content() {
+        assert_eq!(index().await.0, INDEX_HTML.as_str());
+        assert_eq!(demo().await.0, DEMO_HTML.as_str());
+
+        for (response, content_type, expected) in [
+            (favicon().await, "image/png", FAVICON_PNG),
+            (scorecard().await, "image/gif", SCORECARD_GIF),
+            (scorecard_mobile().await, "image/gif", SCORECARD_MOBILE_GIF),
+            (thumbnail().await, "image/png", THUMBNAIL_PNG),
+        ] {
+            assert_eq!(response.headers()[header::CONTENT_TYPE], content_type);
+            assert_eq!(
+                response.headers()[header::CACHE_CONTROL],
+                "public, max-age=86400"
+            );
+            let body = axum::body::to_bytes(response.into_body(), usize::MAX)
+                .await
+                .unwrap();
+            assert_eq!(body.as_ref(), expected);
+        }
+    }
+
     /// The page reads the report's scores straight out of the `/lint` JSON, so
     /// a rename on the Rust side would silently blank the score widgets. Pin
     /// the field names and the band classes the page depends on.

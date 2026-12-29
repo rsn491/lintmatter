@@ -360,6 +360,26 @@ mod tests {
     use crate::domain::summarize;
     use crate::domain::test_utils::results;
 
+    #[test]
+    fn score_bands_and_meter_match_reported_scores() {
+        for (score, color, label) in [
+            (49, RED, "Wants work"),
+            (50, ORANGE, "Needs work"),
+            (69, ORANGE, "Needs work"),
+            (70, YELLOW, "Worth a look"),
+            (89, YELLOW, "Worth a look"),
+            (90, GREEN, "Healthy"),
+        ] {
+            assert_eq!(score_color(score), color);
+            assert_eq!(score_band_label(score), label);
+        }
+        for (score, filled) in [(0, 0), (54, 5), (55, 6), (100, 10)] {
+            let bar = score_bar(score);
+            assert_eq!(bar.matches('█').count(), filled);
+            assert_eq!(bar.matches('░').count(), 10 - filled);
+        }
+    }
+
     /// Drops SGR color codes so assertions can see the text a terminal shows.
     fn strip_sgr(s: &str) -> String {
         let mut out = String::new();
